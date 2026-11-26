@@ -1,5 +1,15 @@
-# macOS-style Calculator
+# macOS-Style Calculator
 
-A small, responsive calculator inspired by the native macOS calculator. Press **C** to reveal “I LOVE U 💖”. Input and displayed results are limited to 10 digits. Keyboard input is supported too.
+A lightweight, responsive calculator inspired by the native macOS Calculator, built with plain HTML, CSS, and JavaScript.
 
-Open `index.html` in a browser to use it.
+## Features
+
+- Familiar calculator layout with basic arithmetic, percent, sign, and decimal controls.
+- Press **C** to display **I LOVE U 💖**.
+- Supports mouse, touch, and keyboard input.
+- Limits calculator input and displayed results to 10 digits.
+- No installation or dependencies required.
+
+## Run it
+
+Open `index.html` in any modern web browser. On a Mac, double-click the downloaded HTML file, or right-click it and choose **Open With** → **Safari** (or another browser).
