@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c1c1e">
+  <title>Calculator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      background: #101012;
+      color: #fff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(ellipse at 50% 25%, #29292d 0%, #171719 45%, #101012 100%);
+    }
+
+    .calculator {
+      width: min(100%, 340px);
+      padding: 22px;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 30px;
+      background: linear-gradient(145deg, #29292c, #1b1b1e 70%);
+      box-shadow: 0 28px 80px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+    }
+
+    .display {
+      height: 118px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      padding: 10px 4px 20px;
+      overflow: hidden;
+      text-align: right;
+    }
+
+    .eyebrow {
+      min-height: 20px;
+      color: #96969b;
+      font-size: 13px;
+      letter-spacing: .04em;
+    }
+
+    #screen {
+      width: 100%;
+      overflow: hidden;
+      color: #fff;
+      font-size: clamp(42px, 13vw, 64px);
+      font-weight: 300;
+      line-height: 1.15;
+      letter-spacing: -.055em;
+      text-overflow: clip;
+      white-space: nowrap;
+    }
+
+    #screen.love {
+      color: #ff6b91;
+      font-size: clamp(34px, 10vw, 48px);
+      font-weight: 500;
+      letter-spacing: -.04em;
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    button {
+      aspect-ratio: 1;
+      border: 0;
+      border-radius: 50%;
+      background: #505054;
+      color: #fff;
+      font: inherit;
+      font-size: 28px;
+      font-weight: 400;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: filter .12s, transform .08s;
+    }
+
+    button:hover { filter: brightness(1.2); }
+    button:active { transform: scale(.94); filter: brightness(1.35); }
+    button:focus-visible { outline: 3px solid rgba(255,255,255,.8); outline-offset: 2px; }
+    button.function { background: #a5a5a8; color: #171719; }
+    button.operator { background: #ff9f0a; color: #fff; font-size: 34px; }
+    button.operator.selected { background: #fff; color: #ff9f0a; }
+    button.zero { grid-column: span 2; aspect-ratio: auto; border-radius: 999px; text-align: left; padding-left: 29px; }
+
+    @media (max-width: 380px) {
+      .calculator { padding: 17px; }
+      .keys { gap: 8px; }
+      button { font-size: 25px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="calculator" aria-label="Calculator">
+    <section class="display" aria-live="polite" aria-atomic="true">
+      <div class="eyebrow" id="status" aria-hidden="true">&nbsp;</div>
+      <div id="screen" role="status">0</div>
+    </section>
+    <section class="keys" aria-label="Calculator keys">
+      <button class="function" data-action="clear" aria-label="Clear">C</button>
+      <button class="function" data-action="sign" aria-label="Change sign">+/−</button>
+      <button class="function" data-action="percent" aria-label="Percent">%</button>
+      <button class="operator" data-op="÷" aria-label="Divide">÷</button>
+
+      <button data-digit="7">7</button>
+      <button data-digit="8">8</button>
+      <button data-digit="9">9</button>
+      <button class="operator" data-op="×" aria-label="Multiply">×</button>
+
+      <button data-digit="4">4</button>
+      <button data-digit="5">5</button>
+      <button data-digit="6">6</button>
+      <button class="operator" data-op="−" aria-label="Subtract">−</button>
+
+      <button data-digit="1">1</button>
+      <button data-digit="2">2</button>
+      <button data-digit="3">3</button>
+      <button class="operator" data-op="+" aria-label="Add">+</button>
+
+      <button class="zero" data-digit="0">0</button>
+      <button data-action="decimal" aria-label="Decimal point">.</button>
+      <button class="operator" data-action="equals" aria-label="Equals">=</button>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const screen = document.querySelector('#screen');
+      const status = document.querySelector('#status');
+      const keys = document.querySelector('.keys');
+      let display = '0';
+      let storedValue = null;
+      let pendingOperator = null;
+      let startNewNumber = false;
+      let showingLove = false;
+      let error = false;
+
+      function render() {
+        screen.textContent = display;
+        screen.classList.toggle('love', showingLove);
+        status.textContent = pendingOperator && storedValue !== null
+          ? `${formatNumber(storedValue)} ${pendingOperator}` : '\u00a0';
+        document.querySelectorAll('[data-op]').forEach(button => {
+          button.classList.toggle('selected', button.dataset.op === pendingOperator && !startNewNumber);
+        });
+      }
+
+      function formatNumber(value) {
+        if (!Number.isFinite(value) || Math.abs(value) > 9999999999) return 'Error';
+        if (value === 0) return '0';
+        const integerDigits = Math.floor(Math.abs(value)).toString().length;
+        const decimalPlaces = Math.max(0, 10 - integerDigits);
+        const formatted = value.toFixed(decimalPlaces).replace(/\.?0+$/, '');
+        return formatted.length <= 12 ? formatted : 'Error';
+      }
+
+      function resetAfterMessage() {
+        if (showingLove || error) {
+          display = '0';
+          showingLove = false;
+          error = false;
+          storedValue = null;
+          pendingOperator = null;
+          startNewNumber = false;
+        }
+      }
+
+      function enterDigit(digit) {
+        resetAfterMessage();
+        if (startNewNumber) {
+          display = digit;
+          startNewNumber = false;
+        } else if (display.replace('-', '').replace('.', '').length < 10) {
+          display = display === '0' ? digit : display + digit;
+        }
+        render();
+      }
+
+      function enterDecimal() {
+        resetAfterMessage();
+        if (startNewNumber) {
+          display = '0.';
+          startNewNumber = false;
+        } else if (!display.includes('.')) {
+          display += '.';
+        }
+        render();
+      }
+
+      function calculate(left, right, operator) {
+        switch (operator) {
+          case '+': return left + right;
+          case '−': return left - right;
+          case '×': return left * right;
+          case '÷': return right === 0 ? NaN : left / right;
+          default: return right;
+        }
+      }
+
+      function setError() {
+        display = 'Error';
+        error = true;
+        storedValue = null;
+        pendingOperator = null;
+        startNewNumber = true;
+        render();
+      }
+
+      function chooseOperator(operator) {
+        resetAfterMessage();
+        const current = Number(display);
+        if (pendingOperator && !startNewNumber) {
+          const result = calculate(storedValue, current, pendingOperator);
+          const formatted = formatNumber(result);
+          if (formatted === 'Error') return setError();
+          display = formatted;
+          storedValue = result;
+        } else {
+          storedValue = current;
+        }
+        pendingOperator = operator;
+        startNewNumber = true;
+        render();
+      }
+
+      function equals() {
+        if (!pendingOperator || storedValue === null || showingLove || error) return;
+        const result = calculate(storedValue, Number(display), pendingOperator);
+        const formatted = formatNumber(result);
+        if (formatted === 'Error') return setError();
+        display = formatted;
+        storedValue = null;
+        pendingOperator = null;
+        startNewNumber = true;
+        render();
+      }
+
+      function handleAction(action) {
+        if (action === 'clear') {
+          display = 'I LOVE U 💖';
+          showingLove = true;
+          storedValue = null;
+          pendingOperator = null;
+          startNewNumber = true;
+          error = false;
+          render();
+        } else if (action === 'sign') {
+          resetAfterMessage();
+          if (Number(display) !== 0) display = display.startsWith('-') ? display.slice(1) : `-${display}`;
+          render();
+        } else if (action === 'percent') {
+          resetAfterMessage();
+          const formatted = formatNumber(Number(display) / 100);
+          if (formatted === 'Error') return setError();
+          display = formatted;
+          render();
+        } else if (action === 'decimal') enterDecimal();
+        else if (action === 'equals') equals();
+      }
+
+      keys.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if (button.dataset.digit !== undefined) enterDigit(button.dataset.digit);
+        else if (button.dataset.op) chooseOperator(button.dataset.op);
+        else handleAction(button.dataset.action);
+      });
+
+      document.addEventListener('keydown', event => {
+        if (/^[0-9]$/.test(event.key)) enterDigit(event.key);
+        else if (event.key === '.') enterDecimal();
+        else if (event.key === 'Enter' || event.key === '=') equals();
+        else if (event.key === 'Escape' || event.key.toLowerCase() === 'c') handleAction('clear');
+        else if (event.key === 'Backspace') {
+          resetAfterMessage();
+          if (!startNewNumber) display = display.length > 1 ? display.slice(0, -1) : '0';
+          render();
+        } else if (event.key === '+') chooseOperator('+');
+        else if (event.key === '-') chooseOperator('−');
+        else if (event.key === '*') chooseOperator('×');
+        else if (event.key === '/') { event.preventDefault(); chooseOperator('÷'); }
+        else if (event.key === '%') handleAction('percent');
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
